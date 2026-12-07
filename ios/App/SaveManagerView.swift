@@ -375,9 +375,9 @@ private struct SaveDocumentPicker: UIViewControllerRepresentable {
         switch request.kind {
         case .exportFile(let url, _): picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
         case .importFiles:
-            picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item])
+            picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
             picker.allowsMultipleSelection = true
-        default: picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        case .importFolder, .folder: picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
         }
         picker.delegate = context.coordinator
         return picker

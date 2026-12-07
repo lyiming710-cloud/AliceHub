@@ -150,9 +150,18 @@ struct LauncherView: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { reportPresented = false } } }
             }.navigationViewStyle(.stack).modifier(HubAppearanceModifier())
         }
-        .sheet(isPresented: $folderPresented) { FolderPicker { library.importFolder($0) } }
+        .sheet(isPresented: $folderPresented) {
+            FolderPicker(cancelled: { folderPresented = false }) { url in
+                library.importFolder(url)
+                folderPresented = false
+            }
+        }
         .sheet(isPresented: $archivePresented) {
-            FolderPicker(contentTypes: ArchivePicker.contentTypes) { library.importArchive($0) }
+            FolderPicker(contentTypes: ArchivePicker.contentTypes, asCopy: true,
+                         cancelled: { archivePresented = false }) { url in
+                library.importArchive(url)
+                archivePresented = false
+            }
         }
         .onAppear {
             consumePendingOpenURL()
@@ -414,10 +423,12 @@ private struct LibraryGameDestination: View {
 
 struct FolderPicker: UIViewControllerRepresentable {
     var contentTypes: [UTType] = [.folder]
+    var asCopy = false
+    var cancelled: () -> Void = {}
     let selected: (URL) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(selected: selected) }
+    func makeCoordinator() -> Coordinator { Coordinator(selected: selected, cancelled: cancelled) }
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: false)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: asCopy)
         picker.delegate = context.coordinator
         picker.allowsMultipleSelection = false
         return picker
@@ -425,9 +436,21 @@ struct FolderPicker: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
         let selected: (URL) -> Void
-        init(selected: @escaping (URL) -> Void) { self.selected = selected }
+        let cancelled: () -> Void
+        private var finished = false
+        init(selected: @escaping (URL) -> Void, cancelled: @escaping () -> Void) {
+            self.selected = selected
+            self.cancelled = cancelled
+        }
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            if let url = urls.first { selected(url) }
+            guard !finished else { return }
+            finished = true
+            if let url = urls.first { selected(url) } else { cancelled() }
+        }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            guard !finished else { return }
+            finished = true
+            cancelled()
         }
     }
 }

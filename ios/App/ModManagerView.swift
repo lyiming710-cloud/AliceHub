@@ -174,7 +174,7 @@ private struct ModDocumentPicker: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(selected: selected) }
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let types = ["zip", "rar", "7z", "tar", "gz", "xz", "tgz", "txz", "iso"].compactMap { UTType(filenameExtension: $0) }
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: folder ? [.folder] : types)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: folder ? [.folder] : types, asCopy: !folder)
         picker.delegate = context.coordinator
         return picker
     }
