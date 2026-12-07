@@ -1,0 +1,62 @@
+name: AliceHub iOS AllSign compatibility
+
+on:
+  push:
+    branches: [ios-allsign-onboarding-fix]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Build unsigned AllSign compatibility IPA
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      IOS_BUILD_NUMBER: ${{ github.run_number }}
+      IOS_MARKETING_VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '^26.0'
+
+      - name: Install build tools
+        run: brew install cmake ninja autoconf automake libtool bison flex pkgconf xcodegen
+
+      - name: Identify native toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          ID=$({ xcodebuild -version; brew list --versions cmake ninja autoconf automake libtool bison flex pkgconf; } | shasum -a 256 | cut -d ' ' -f 1)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Cache native libraries and downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/build/iphoneos/stage
+            ios/build/iphoneos/*-prefix/src/*.tar.*
+          key: ios-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('ios/CMakeLists.txt', 'ios/*.sh', 'ios/*.cmake', 'ios/EnginePlatform.*', 'cmake/**', 'xsystem4/**') }}
+
+      - name: Build unsigned IPA
+        run: |
+          ios/build-app.sh ipa
+          test -s ios/build/AliceHub.ipa
+          unzip -tq ios/build/AliceHub.ipa
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          cp ios/build/AliceHub.ipa "ios/build/AliceHub-${SHORT_SHA}-allsign-compat-ios-unsigned.ipa"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AliceHub-allsign-compat-ios-unsigned
+          path: ios/build/AliceHub-*-allsign-compat-ios-unsigned.ipa
+          if-no-files-found: error
+
