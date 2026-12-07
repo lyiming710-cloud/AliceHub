@@ -384,7 +384,11 @@ struct OnboardingView: View {
             Button("上一步") {
                 navigatingBackward = true
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
-                    _ = flow.goBack()
+                    if flow.step == .onlineInstall {
+                        flow.step = .welcome
+                    } else {
+                        _ = flow.goBack()
+                    }
                 }
             }
             .font(.body.weight(.semibold))
@@ -415,6 +419,14 @@ struct OnboardingView: View {
 
     private func handlePrimaryTap() {
         navigatingBackward = false
+        // Sideload compatibility: first launch must not depend on a document picker.
+        // Existing sync settings and online-install consent remain unchanged.
+        if flow.step == .welcome {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
+                flow.step = .onlineInstall
+            }
+            return
+        }
         var nextState = flow
         let action = nextState.handlePrimaryAction()
         switch action {
